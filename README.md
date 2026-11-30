@@ -41,6 +41,14 @@ The complete list of OverlayFS mount options is available in the
 [Linux kernel documentation](https://docs.kernel.org/filesystems/overlayfs.html).
 Overlay-Root uses the kernel defaults unless explicitly configured otherwise.
 
+## Related Projects
+
+When `update-grub` must run while the root OverlayFS is active,
+[overlay-root-grub-probe-fix](https://github.com/m4dm4x1337/overlay-root-grub-probe-fix)
+works around
+[Ubuntu Launchpad bug 1247905](https://bugs.launchpad.net/ubuntu/+source/grub2/+bug/1247905)
+by mapping paths passed to `grub-probe` to their underlying filesystems.
+
 ## Installation
 
 Run the administrative commands in this guide from a root shell.
