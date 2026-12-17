@@ -1,3 +1,11 @@
+overlay-root (4.1.0) unstable; urgency=medium
+
+  * Determine the root filesystem source, type, and mount options by its
+    mountpoint before moving it. This supports both /dev/dm-* and
+    /dev/mapper/* mount sources and prevents an incomplete runtime fstab.
+
+ -- m4dm4x1337 <madmax@example.invalid>  Wed, 16 Dec 2026 18:15:00 +0100
+
 overlay-root (4.0.0) unstable; urgency=low
 
   * Modified 2026 by m4dm4x1337 (fixed legacy overlayfs support, see

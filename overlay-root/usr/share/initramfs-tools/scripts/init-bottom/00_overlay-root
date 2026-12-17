@@ -177,31 +177,54 @@ case "${ROOT_RO_DRIVER}" in
         ;;
 esac
 
+# Read the root filesystem metadata before moving the mount. Depending on the
+# initramfs-tools and kernel versions, /proc/mounts may use either a resolved
+# /dev/dm-* path or the original /dev/mapper/* path.
+ROOT_SOURCE=
+ROOT_TYPE=
+ROOT_OPTIONS=
+
+while read -r MOUNT_SOURCE MOUNT_TARGET MOUNT_TYPE MOUNT_OPTIONS _; do
+    if [ "${MOUNT_TARGET}" = "${rootmnt}" ]; then
+        ROOT_SOURCE="${MOUNT_SOURCE}"
+        ROOT_TYPE="${MOUNT_TYPE}"
+        ROOT_OPTIONS="${MOUNT_OPTIONS}"
+        break
+    fi
+done < /proc/mounts
+
+if [ -z "${ROOT_SOURCE}" ] || [ -z "${ROOT_TYPE}" ] || [ -z "${ROOT_OPTIONS}" ]; then
+    log_failure_msg "${MYTAG} ERROR 2: failed to determine root mount parameters for ${rootmnt}"
+    exit 0
+fi
+
+ROOT="${ROOT_SOURCE}"
+
 # Make the mount point on the init root filesystem at ${ROOT_RW}.
 [ -d ${ROOT_RW} ] || mkdir -p ${ROOT_RW}
 if [ $? -ne 0 ]; then
-    log_failure_msg "${MYTAG} ERROR 2: failed to create ${ROOT_RW}"
+    log_failure_msg "${MYTAG} ERROR 3: failed to create ${ROOT_RW}"
     exit 0
 fi
 
 # Make the mount point on the init root filesystem at ${ROOT_RO}.
 [ -d ${ROOT_RO} ] || mkdir -p ${ROOT_RO}
 if [ $? -ne 0 ]; then
-    log_failure_msg "${MYTAG} ERROR 3: failed to create ${ROOT_RO}"
+    log_failure_msg "${MYTAG} ERROR 4: failed to create ${ROOT_RO}"
     exit 0
 fi
 
 # Mount a tmpfs using the device name tmpfs-root at ${ROOT_RW}.
 mount -t tmpfs tmpfs-root ${ROOT_RW}
 if [ $? -ne 0 ]; then
-    log_failure_msg "${MYTAG} ERROR 4: failed to create tmpfs"
+    log_failure_msg "${MYTAG} ERROR 5: failed to create tmpfs"
     exit 0
 fi
 
 # Make the mount point for the upper directory at ${ROOT_RW_UPPER}.
 [ -d ${ROOT_RW_UPPER} ] || mkdir -p ${ROOT_RW_UPPER}
 if [ $? -ne 0 ]; then
-    log_failure_msg "${MYTAG} ERROR 5: failed to create ${ROOT_RW_UPPER}"
+    log_failure_msg "${MYTAG} ERROR 6: failed to create ${ROOT_RW_UPPER}"
     exit 0
 fi
 
@@ -209,7 +232,7 @@ if [ "${ROOT_RO_DRIVER}" = "overlay" ]; then
 
     [ -d ${ROOT_RW_WORK} ] || mkdir -p ${ROOT_RW_WORK}
     if [ $? -ne 0 ]; then
-        log_failure_msg "${MYTAG} ERROR 6: failed to create ${ROOT_RW_WORK}"
+        log_failure_msg "${MYTAG} ERROR 7: failed to create ${ROOT_RW_WORK}"
         exit 0
     fi
 
@@ -219,7 +242,7 @@ fi
 # The root filesystem is mounted at ${rootmnt}; move it to ${ROOT_RO}.
 mount -o move ${rootmnt} ${ROOT_RO}
 if [ $? -ne 0 ]; then
-    log_failure_msg "${MYTAG} ERROR 7: failed to move root away from ${rootmnt} to ${ROOT_RO}"
+    log_failure_msg "${MYTAG} ERROR 8: failed to move root away from ${rootmnt} to ${ROOT_RO}"
     exit 0
 fi
 
@@ -232,7 +255,7 @@ fi
 # upper layer and ${ROOT_RO} as the read-only lower layer.
 mount ${MOUNT_PARMS}
 if [ $? -ne 0 ]; then
-    log_failure_msg "${MYTAG} ERROR 8: failed to create new ro/rw layer at ${rootmnt}"
+    log_failure_msg "${MYTAG} ERROR 9: failed to create new ro/rw layer at ${rootmnt}"
     # Try to restore the original mount at ${rootmnt}.
     mount -o move ${ROOT_RO} ${rootmnt}
     if [ $? -ne 0 ]; then
@@ -252,7 +275,7 @@ fi
 [ -d ${rootmnt}${ROOT_RO} ] || mkdir -p ${rootmnt}${ROOT_RO}
 mount -o move ${ROOT_RO} ${rootmnt}${ROOT_RO}
 if [ $? -ne 0 ]; then
-    log_failure_msg "${MYTAG} ERROR 9: failed to move ${ROOT_RO} to ${rootmnt}${ROOT_RO}"
+    log_failure_msg "${MYTAG} ERROR 10: failed to move ${ROOT_RO} to ${rootmnt}${ROOT_RO}"
     exit 0
 fi
 
@@ -260,7 +283,7 @@ fi
 [ -d ${rootmnt}${ROOT_RW} ] || mkdir -p ${rootmnt}${ROOT_RW}
 mount -o move ${ROOT_RW} ${rootmnt}${ROOT_RW}
 if [ $? -ne 0 ]; then
-    log_failure_msg "${MYTAG} ERROR 10: failed to move ${ROOT_RW} to ${rootmnt}${ROOT_RW}"
+    log_failure_msg "${MYTAG} ERROR 11: failed to move ${ROOT_RW} to ${rootmnt}${ROOT_RW}"
     exit 0
 fi
 
@@ -274,9 +297,6 @@ fi
 # initramfs root filesystem here, so work on
 # ${rootmnt}/etc/fstab. The original fstab is ${rootmnt}${ROOT_RO}/etc/fstab.
 
-ROOT=$(${rootmnt}/bin/readlink -f ${ROOT})
-ROOT_TYPE=$(cat /proc/mounts | ${rootmnt}/bin/grep ${ROOT} | ${rootmnt}/usr/bin/cut -d' ' -f3)
-ROOT_OPTIONS=$(cat /proc/mounts | ${rootmnt}/bin/grep ${ROOT} | ${rootmnt}/usr/bin/cut -d' ' -f4)
 cat <<EOF >${rootmnt}/etc/fstab
 #
 #  This fstab is in RAM. The persistent file is at ${ROOT_RO}/etc/fstab.
@@ -295,14 +315,14 @@ ${ROOT} ${ROOT_RO} ${ROOT_TYPE} ${ROOT_OPTIONS} 0 0
 #
 EOF
 if [ $? -ne 0 ]; then
-    log_failure_msg "${MYTAG} ERROR 11: failed to modify /etc/fstab (step 1)"
+    log_failure_msg "${MYTAG} ERROR 12: failed to modify /etc/fstab (step 1)"
     #exit 0
 fi
 
 # Remove the root entry and swap entries from fstab.
 cat ${rootmnt}${ROOT_RO}/etc/fstab | ${rootmnt}/usr/bin/tr "\t" ' ' | ${rootmnt}/bin/grep -v ' / ' | ${rootmnt}/bin/grep -v swap >>${rootmnt}/etc/fstab
 if [ $? -ne 0 ]; then
-    log_failure_msg "${MYTAG} ERROR 12: failed to modify /etc/fstab (step 2)"
+    log_failure_msg "${MYTAG} ERROR 13: failed to modify /etc/fstab (step 2)"
     #exit 0
 fi
 

@@ -3,7 +3,7 @@
 set -e
 
 PACKAGE=overlay-root
-VERSION=4.0.0
+VERSION=4.1.0
 
 require_package() { # $1 = package
   if ! dpkg-query --show "$1" >/dev/null 2>&1; then

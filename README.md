@@ -209,6 +209,12 @@ be copied.
 
 ## Changelog
 
+### v4.1.0
+
+* Determine the root filesystem source, type, and mount options by its
+  mountpoint before moving it. This supports both `/dev/dm-*` and
+  `/dev/mapper/*` mount sources and prevents an incomplete runtime `fstab`.
+
 ### v4.0.0
 
 * Replaced the static `modules.d` entry with a hook that selects the correct
